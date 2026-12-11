@@ -1,0 +1,7 @@
+{
+  "hosting": {
+    "public": "hosting-public",
+    "ignore": ["**/.*"],
+    "rewrites": [{ "source": "**", "run": { "serviceId": "hospital-desktop", "region": "us-west1" } }]
+  }
+}

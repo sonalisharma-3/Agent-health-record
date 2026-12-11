@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en" data-app="payer">
+<head>
+<meta charset="utf-8">
+<link rel="icon" href="data:,">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Payer</title>
+<link rel="stylesheet" href="/shared/ui.css">
+<style>
+  .pgrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(21.25rem, 1fr)); gap: 1rem; align-items: start; }
+  .two { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 1rem; align-items: start; }
+  @media (max-width: 1200px) { .two { grid-template-columns: 1fr; } }
+  .formrow { display: flex; flex-wrap: wrap; gap: 0.625rem 0.875rem; align-items: flex-end; margin: 0.5rem 0 0.75rem; }
+  .formrow label { display: flex; flex-direction: column; gap: 0.25rem; font-weight: 600; font-size: 1rem; }
+  .formrow select, .formrow input { min-width: 11.25rem; }
+  .crit { border: 1px solid var(--line); border-radius: 0.625rem; padding: 0.5rem 0.75rem; margin: 0.375rem 0; }
+  .crit .ev { font-size: 0.9375rem; opacity: .8; }
+  .syn { font-size: 0.9375rem; opacity: .8; margin: 0 0 0.75rem; }
+  pre.letter { white-space: pre-wrap; font-family: inherit; background: var(--surface-2); border-radius: 0.5rem; padding: 0.625rem 0.75rem; margin: 0.5rem 0; }
+  ul.plain { margin: 0.25rem 0 0.5rem; padding-left: 1.25rem; }
+  .pshell { display: flex; align-items: stretch; min-height: 0; flex: 1; }
+  .pshell > main { flex: 1; min-width: 0; }
+  nav.wrap { display: flex; flex-direction: column; gap: 0.125rem; padding: 0.75rem 0.5rem; width: 15rem; flex: none; background: var(--surface); border-right: 1px solid var(--line); position: sticky; top: 3.25rem; align-self: flex-start; min-height: calc(100vh - 3.25rem); }
+  nav.wrap a { color: var(--ink-2); padding: 0.4375rem 0.625rem; border-radius: 0.375rem; }
+  nav.wrap a:hover { background: var(--surface-2); text-decoration: none; }
+  nav.wrap a[aria-current="page"] { color: var(--on-accent-soft); background: var(--accent-soft); font-weight: 600; }
+  .two > div, .pgrid { row-gap: 1rem; } .two > div { display: flex; flex-direction: column; gap: 1rem; }
+  main .card + .card, main .card + div, main div + .card, main table + .card, main .tablewrap + .card { margin-top: 1rem; } .two .card, .pgrid .card { margin-top: 0 !important; }
+  .fgrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(13.75rem, 1fr)); gap: 0.75rem 1rem; align-items: start; }
+  .fld { display: flex; flex-direction: column; gap: 0.25rem; font-weight: 600; } .fld > small { font-weight: 400; } .fld input, .fld select, .fld textarea { width: 100%; }
+  .memberblock { border: 1px solid var(--line); border-radius: 0.625rem; padding: 0.75rem; margin: 0 0 0.75rem; }
+  .needpill { display: inline-block; margin-top: 0.625rem; padding: 0.25rem 0.625rem; border-radius: 0.375rem; background: var(--warn-soft); color: var(--warn); font-weight: 600; } .needpill[data-ok="true"] { background: var(--ok-soft); color: var(--on-ok-soft); }
+  .facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(11.25rem, 1fr)); gap: 0.75rem 1rem; } .fact { display: flex; flex-direction: column; gap: 0.125rem; min-width: 0; } .fact strong { overflow-wrap: anywhere; }
+  .actrow { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; padding: 0.625rem 0; border-top: 1px solid var(--line); color: inherit; } .actrow:hover { text-decoration: none; background: var(--surface-2); }
+  .actrow > span:first-child { display: flex; flex-direction: column; gap: 0.125rem; min-width: 0; } .actrow strong { color: var(--accent-strong); } .actrow .due { color: var(--danger-text); }
+  h2.sub { font-size: 1.125rem; margin: 1.25rem 0 0.5rem; }
+  .subnav { display: flex; flex-wrap: wrap; gap: 0.25rem 1rem; padding: 0.5rem 0; margin-bottom: 0.75rem; position: sticky; top: 3.25rem; background: var(--bg); z-index: 2; border-bottom: 1px solid var(--line); }
+  .subnav button.link { background: none; border: none; padding: 0.125rem 0; color: var(--accent-strong); font: inherit; cursor: pointer; } .subnav button.link:hover { text-decoration: underline; }
+  details.sec > summary { cursor: pointer; list-style-position: outside; } details.sec > summary h3 { display: inline; } details.sec[open] > summary { margin-bottom: 0.75rem; } details.sec h4 { margin: 1rem 0 0.5rem; }
+  details.cat { border-top: 1px solid var(--line); padding: 0.5rem 0; } details.cat > summary { cursor: pointer; font-weight: 600; } details.cat .kv { margin-top: 0.5rem; }
+  .meterbox { margin-top: 0.75rem; display: flex; flex-direction: column; gap: 0.25rem; } .meter { height: 0.5rem; border-radius: 0.25rem; background: var(--surface-2); overflow: hidden; } .meter > span { display: block; height: 100%; background: var(--ok); border-radius: 0.25rem; }
+  .meterends { display: flex; justify-content: space-between; font-size: 0.875rem; color: var(--ink-3); }
+  .idcard { border: 1px solid var(--line-s); border-radius: 0.75rem; padding: 1rem; display: flex; flex-direction: column; gap: 0.375rem; }
+  .policy .facts { margin-top: 0.5rem; }
+  @media (max-width: 800px) { .pshell { flex-direction: column; } nav.wrap { width: auto; min-height: 0; position: static; flex-direction: row; flex-wrap: wrap; border-right: none; border-bottom: 1px solid var(--line); } }
+  @media print { nav.wrap, .topbar, .toolbar button { display: none !important; } }
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script type="module" src="/payer/app.js"></script>
+</body>
+</html>

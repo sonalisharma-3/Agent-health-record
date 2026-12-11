@@ -1,0 +1,48 @@
+{
+  "name": "hospital-desktop",
+  "version": "0.10.0",
+  "private": true,
+  "description": "Unbranded hospital desktop: EHR, PACS, pathology, laboratory, pharmacy, nursing, beds, monitoring, patient portal and payer portal.",
+  "type": "module",
+  "engines": {
+    "node": "22.x"
+  },
+  "workspaces": [
+    "server",
+    "packages/*",
+    "web/*"
+  ],
+  "scripts": {
+    "dev": "node server/index.mjs",
+    "start": "node server/index.mjs",
+    "hash-password": "node scripts/hash-password.mjs",
+    "session-secret": "node scripts/session-secret.mjs",
+    "check": "node scripts/check.mjs",
+    "sync": "node scripts/sync-shared.mjs",
+    "test": "node --test tests/*.mjs",
+    "import": "node scripts/import.mjs",
+    "sdc-sim": "node scripts/sdc-sim.mjs",
+    "check:prices": "node scripts/check-payer-reference.mjs",
+    "db:migrate": "node scripts/db-migrate.mjs",
+    "db:backup": "node scripts/db-backup.mjs",
+    "vendor": "node scripts/vendor.mjs",
+    "setup": "node scripts/setup.mjs",
+    "install-check": "node scripts/install-check.mjs",
+    "storage:copy": "node scripts/storage-copy.mjs",
+    "cluster": "node server/cluster.mjs"
+  },
+  "devDependencies": {
+    "@cornerstonejs/core": "^5.17.1",
+    "@cornerstonejs/dicom-image-loader": "^5.17.1",
+    "@cornerstonejs/nifti-volume-loader": "^5.17.1",
+    "@cornerstonejs/tools": "^5.17.1",
+    "esbuild": "^0.28.2",
+    "openseadragon": "^5.0.1"
+  },
+  "dependencies": {
+    "cql-exec-fhir": "^2.2.0",
+    "cql-execution": "^3.3.2",
+    "onnxruntime-node": "^1.22.0",
+    "pg": "^8.23.1"
+  }
+}

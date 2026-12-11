@@ -1,0 +1,10 @@
+{
+  "name": "@hospital-desktop/server",
+  "version": "0.10.0",
+  "private": true,
+  "type": "module",
+  "main": "index.mjs",
+  "optionalDependencies": {
+    "pg": "^8.11.0"
+  }
+}

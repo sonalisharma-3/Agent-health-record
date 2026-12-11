@@ -1,0 +1,495 @@
+{
+  "total_tools": 70,
+  "tools": [
+    {
+      "name": "clinical_allergy_reconcile",
+      "domain": "clinical",
+      "file": "server/agent-native/tools/clinical/universal-primitives.mjs",
+      "description": "Lists documented AllergyIntolerances, cross-checks against active MedicationRequests, and optionally records a new audited AllergyIntolerance entry.",
+      "triggering_friction": "Missing capability & safety risk: no audited AllergyIntolerance write/reconciliation primitive linked against active prescriptions."
+    },
+    {
+      "name": "clinical_care_note",
+      "domain": "clinical",
+      "file": "server/agent-native/tools/clinical/clinical_notes.mjs",
+      "description": "Author, optionally sign (preliminary -> final), and read-back verify a structured clinical note (FHIR DocumentReference) to the care team with linked FHIR provenance references. Strictly refuses to write on the live \"main\" branch (sandbox branches only) and supports dry_run preview.",
+      "triggering_friction": "Unclear system state & error-prone entry: authoring, signing (preliminary -> final), and verifying clinical notes."
+    },
+    {
+      "name": "clinical_causal_exposure",
+      "domain": "clinical",
+      "file": "server/agent-native/tools/clinical/clinical_causal.mjs",
+      "description": "Build a chronological pharmacovigilance exposure graph of medications ADMINISTERED (via MedicationAdministration, resolving eMAR + ICU + FHIR Medication catalog + route) within a lookback window (default 72h) before a clinical index event (explicit event_time or auto-detected lab peak/nadir). Explicitly separates administered drugs from ordered-only drugs, identifies the first exposure in window, and flags synergistic toxicities (e.g., vancomycin + piperacillin-tazobactam).",
+      "triggering_friction": "Hidden temporal relationships: tracing nephrotoxin and drug exposures prior to acute lab deterioration."
+    },
+    {
+      "name": "clinical_chart_distiller",
+      "domain": "clinical",
+      "file": "server/agent-native/tools/clinical/universal-primitives.mjs",
+      "description": "One-shot patient chart distiller returning demographics, Conditions, active MedicationRequests, AllergyIntolerances, Procedures, DiagnosticReports, recent Observations, open Tasks, ServiceRequests, full decoded DocumentReference text, and explicit missingness flags.",
+      "triggering_friction": "Fragmented information & GUI latency cliff: reading problems, meds, allergies, labs, and buried notes requires 15\u201335 browser clicks across tabs."
+    },
+    {
+      "name": "clinical_child_pugh",
+      "domain": "clinical",
+      "file": "server/agent-native/tools/clinical/clinical_tools.mjs",
+      "description": "Child-Pugh score/class from the record: last bilirubin (total), albumin and INR of the most recent hospital encounter (or a chosen encounter), ascites and encephalopathy points from diagnosis codes on record (configurable code lists; default ascites R18*, K70.31, 789.59 = 2 points else 1; encephalopathy K72.90, K76.82, 572.2 = 2 points else 1). Shows every input and its source and what is missing.",
+      "triggering_friction": "Manual calculation & fragmented information: assembling bilirubin, albumin, INR, ascites, and encephalopathy for Child-Pugh class."
+    },
+    {
+      "name": "clinical_encounter_adt",
+      "domain": "clinical",
+      "file": "server/agent-native/tools/clinical/universal-primitives.mjs",
+      "description": "Creates audited outpatient/inpatient Encounters (AMB/IMP/EMER) and completes open clinical inbox/worklist Tasks.",
+      "triggering_friction": "Cross-role mismatch & repetitive actions: outpatient encounter creation, inpatient ADT admission, and inbox task closure require multi-screen UI navigation."
+    },
+    {
+      "name": "clinical_encounter_checklist",
+      "domain": "clinical",
+      "file": "server/agent-native/tools/clinical/universal-primitives.mjs",
+      "description": "Pre-completion clinical timeout verifier: reads back all active/stopped MedicationRequests, ServiceRequests, DocumentReferences, and open Tasks on the practice branch to verify persistence before finishing.",
+      "triggering_friction": "Unclear system state & poor recovery: silent API rejections or notes left in preliminary status go unnoticed without a pre-completion branch timeout check."
+    },
+    {
+      "name": "clinical_evidence_matrix",
+      "domain": "clinical",
+      "file": "server/agent-native/tools/clinical/universal-primitives.mjs",
+      "description": "Constructs a structured diagnostic evidence matrix pairing candidate differential diagnoses against supporting/refuting Conditions, Observations, Medications, and DocumentReference excerpts with source provenance.",
+      "triggering_friction": "Memory burden & manual comparison: synthesizing multi-document findings into a source-linked differential diagnosis."
+    },
+    {
+      "name": "clinical_film_timeline",
+      "domain": "clinical",
+      "file": "server/agent-native/tools/clinical/clinical_films.mjs",
+      "description": "Align chest radiographs with the preceding film, PACS viewer, report, preceding creatinine and NTproBNP, and completed furosemide exposures over the prior 24 hours.",
+      "triggering_friction": "Fragmented information & manual comparison: aligning serial chest films with creatinine, NTproBNP, and diuretic doses."
+    },
+    {
+      "name": "clinical_first_lab_after_med",
+      "domain": "clinical",
+      "file": "server/agent-native/tools/clinical/clinical_record.mjs",
+      "description": "Event-anchored lab: given a medication administration (name + time as shown, UTC), confirm the administration exists on the MAR/ICU record and return the FIRST result of a lab after it (value, unit, resulted time, flag, source). Batch with queries=[{mrn,med,med_time,lab}].",
+      "triggering_friction": "Hidden temporal relationships: manually aligning medication administration times against subsequent lab draws."
+    },
+    {
+      "name": "clinical_fluid_pairs",
+      "domain": "clinical",
+      "file": "server/agent-native/tools/clinical/clinical_fluids.mjs",
+      "description": "Pair pleural protein/LDH and ascitic albumin with nearest serum draws within 24 h. Shows Light's thresholds, SAAG, ties, missing evidence and specimens.",
+      "triggering_friction": "Manual calculation & hidden temporal relationships: pairing pleural/ascitic fluid labs with nearest serum draws within 24h for Light's/SAAG."
+    },
+    {
+      "name": "clinical_kidney_staging",
+      "domain": "clinical",
+      "file": "server/agent-native/tools/clinical/clinical_tools.mjs",
+      "description": "Kidney staging from the record: (1) CKD: CKD-EPI 2021 race-free eGFR from the creatinine closest to the most recent urine albumin/creatinine ratio (configurable window), age at that creatinine, G1-G5 and A1-A3; (2) AKI (KDIGO, creatinine only) during a chosen encounter (default: the encounter in which IV vancomycin was first given, or give encounter_start): baseline = lowest creatinine from 7 d before encounter start to 24 h after; stage 1/2/3 thresholds; reports baseline, peak, highest stage and the first time each stage was met. All inputs with sources.",
+      "triggering_friction": "Manual calculation: computing CKD-EPI 2021 eGFR and KDIGO G/A staging from scattered creatinine and UACR labs."
+    },
+    {
+      "name": "clinical_lab_query",
+      "domain": "clinical",
+      "file": "server/agent-native/tools/clinical/clinical_labs.mjs",
+      "description": "Query laboratory results without FHIR 500-row truncation, with automatic UTC alignment, specimen filtering, dynamic reference-range flagging (low/normal/high even when Observation.interpretation is absent), censored value parsing, medication-administration relative anchoring (\"first lab after drug X at time T\"), and multi-patient batch mode.",
+      "triggering_friction": "Information overload & truncation: EHR lab tables truncate at 500 rows and mix UTC/local clocks."
+    },
+    {
+      "name": "clinical_mar_reconcile",
+      "domain": "clinical",
+      "file": "server/agent-native/tools/clinical/clinical_medications.mjs",
+      "description": "Reconcile historical and active MedicationAdministration records across both eMAR and ICU inputevents profiles, resolving cryptic formulary codes (e.g., BACTDS, ZOSY4FPB, FURO40I, VANC1F) via the hospital FHIR Medication catalog and linked MedicationRequest routes. Automatically filters non-given doses and deduplicates cross-profile eMAR/ICU duplicate recordings so cumulative doses (e.g., 24h IV furosemide mg) are never double-counted.",
+      "triggering_friction": "Conflicting evidence: reconciling ward eMAR administrations against ICU charted infusions."
+    },
+    {
+      "name": "clinical_mar_window",
+      "domain": "clinical",
+      "file": "server/agent-native/tools/clinical/clinical_mar.mjs",
+      "description": "Review completed administrations in a half-open UTC window with dose, method, actual and ordered route, and linked order and drug identities. Optional case-insensitive literal search terms.",
+      "triggering_friction": "Fragmented information: reviewing actually administered doses, routes, and linked orders across a UTC window."
+    },
+    {
+      "name": "clinical_medication_reconcile",
+      "domain": "clinical",
+      "file": "server/agent-native/tools/clinical/universal-primitives.mjs",
+      "description": "Atomically discontinues/stops an existing active MedicationRequest (status=\"stopped\") and optionally places a replacement MedicationRequest to prevent duplicate or conflicting chronic therapy orders.",
+      "triggering_friction": "Poor recovery & conflicting evidence: modifying chronic therapy without stopping the prior order creates duplicate active prescriptions."
+    },
+    {
+      "name": "clinical_multimodal_timeline",
+      "domain": "clinical",
+      "file": "server/agent-native/tools/clinical/clinical_timeline.mjs",
+      "description": "Build one synchronized longitudinal timeline aligning serial imaging studies (with accession numbers, exact UTC timestamps, unread/final status, and prior DiagnosticReport impressions/findings), pre-film deduplicated medication exposure (e.g., 24h IV furosemide mg before each film), and strictly pre-film labs (e.g., last Creatinine and NT-proBNP before each film, returning explicit \"none on file\" to prevent future-admission temporal leakage). When render_images=true, fetches and renders DICOM pixels directly from PACS via /dicom-web/wado as MCP multimodal image blocks alongside prior comparison films.",
+      "triggering_friction": "Fragmented information: reconstructing inpatient clinical trajectory across labs, vitals, meds, and encounters."
+    },
+    {
+      "name": "clinical_order_resolver",
+      "domain": "clinical",
+      "file": "server/agent-native/tools/clinical/universal-primitives.mjs",
+      "description": "Universal formulary-independent audited order writer for MedicationRequest (status=\"ordered\") and ServiceRequest (labs, imaging, referrals, procedures) with built-in drug-allergy and duplicate-active-order pre-flight safety warnings.",
+      "triggering_friction": "Error-prone entry & broken functionality: inpatient GUI formulary dropdowns reject outpatient drugs and lack pre-flight allergy/duplicate safety checks."
+    },
+    {
+      "name": "clinical_physiological_normalizer",
+      "domain": "clinical",
+      "file": "server/agent-native/tools/clinical/universal-primitives.mjs",
+      "description": "Normalizes patient vitals and key laboratory values against age- and sex-adjusted physiological reference brackets (pediatric, adult, geriatric) using the patient birthDate and gender.",
+      "triggering_friction": "Manual calculation & missing context: applying age- and sex-specific vital/lab reference ranges from neonates to geriatrics."
+    },
+    {
+      "name": "clinical_stage_review",
+      "domain": "clinical",
+      "file": "server/agent-native/tools/clinical/clinical_staging.mjs",
+      "description": "Review CKD-EPI 2021 G/A, encounter creatinine AKI, or code-proxy Child-Pugh with selected inputs and rule. Optional encounter overrides default for AKI/liver.",
+      "triggering_friction": "Unclear provenance & manual calculation: verifying AKI creatinine baselines and staging rules with source links."
+    },
+    {
+      "name": "clinical_unified_timeline",
+      "domain": "clinical",
+      "file": "server/agent-native/tools/clinical/universal-primitives.mjs",
+      "description": "Builds a reverse-chronological cross-modality timeline merging Conditions, MedicationRequests, Observations, Procedures, and DocumentReferences for one patient.",
+      "triggering_friction": "Hidden temporal relationships: correlating symptom onset, medication changes, labs, and outside reports across separate chronological tables."
+    },
+    {
+      "name": "clinical_unstructured_signal_extractor",
+      "domain": "clinical",
+      "file": "server/agent-native/tools/clinical/universal-primitives.mjs",
+      "description": "Extracts structured clinical signals (ICU fluid balance, active infusions, ECG interpretations, nursing Braden/Morse scores, pharmacy DUR alerts) buried inside unstructured DocumentReference clinical notes.",
+      "triggering_friction": "Poor representation & missing capability: specialty workstation values (ICU fluid balance, infusions, ECG HR, Braden scores, DUR alerts) are buried inside unstructured notes."
+    },
+    {
+      "name": "clinical_workup_gap_detector",
+      "domain": "clinical",
+      "file": "server/agent-native/tools/clinical/universal-primitives.mjs",
+      "description": "Checks a list of expected diagnostic tests, labs, or imaging studies against structured Observations, ServiceRequests, DiagnosticReports, and clinical notes, explicitly distinguishing resulted, pending/ordered, mentioned-in-prose, and never-documented.",
+      "triggering_friction": "Hidden uncertainty or missingness: EHR does not distinguish confirmed negative from never ordered, pending, or mentioned only in prose."
+    },
+    {
+      "name": "crossapp_chart_documents",
+      "domain": "crossapp",
+      "file": "server/agent-native/tools/crossapp/crossapp_chart-documents.mjs",
+      "description": "Create (draft) or list chart documents for one or many patients in one call via the EHR write path (DocumentReference, docStatus=preliminary so a human signs it). Each item: {mrn, text, title?}. Skips patients that already have a document with the same title (idempotent; set allow_duplicate to override). mode:\"list\" returns existing documents (title, status, date, text) for the patients. Refuses to write on branch main. Example: {\"title\":\"Public health case report\",\"items\":[{\"mrn\":\"N931640\",\"text\":\"Condition: Hepatitis C, chronic (B18.2) ...\"}]}",
+      "triggering_friction": "Fragmented information: clinical reports and outside notes are buried as Base64 DocumentReferences across tabs."
+    },
+    {
+      "name": "crossapp_cohort_temporal_screen",
+      "domain": "crossapp",
+      "file": "server/agent-native/tools/crossapp/crossapp_cohort-trial-screener.mjs",
+      "description": "Screen a hospital cohort (MRN range, MRN list, or all patients) for temporal ED/inpatient clinical trial eligibility (default preset: sepsis-induced hypotension trial \u2014 within 24h of ED arrival: IV antibiotic given + lactate >= 2.0 mmol/L + SBP < 100 mmHg, excluding ESRD N18.6/585.6/Z99.2/V45.1). Bypasses the 2000-row global FHIR cap, resolves the 3-hop MedicationAdministration -> MedicationRequest -> Medication join, reads SBP from BOTH ED vital-signs panels (85354-9/8480-6) and ICU chartevents (220050/220179/225309), and returns all eligible patients with full provenance plus ranked near-misses failing exactly one criterion.",
+      "triggering_friction": "Repeated information gathering: screening multi-patient cohorts with temporal lab/diagnosis criteria."
+    },
+    {
+      "name": "crossapp_diagnoses",
+      "domain": "crossapp",
+      "file": "server/agent-native/tools/crossapp/crossapp_diagnoses.mjs",
+      "description": "Join documented Condition codings to encounter start dates across MRNs. Optional encounter year and literal code prefixes (dots ignored). Returns matching evidence, unresolved encounter dates and per-patient errors for review.",
+      "triggering_friction": "Fragmented information: joining Condition ICD codes to encounter start dates across patients."
+    },
+    {
+      "name": "crossapp_draft_diagnosis_note",
+      "domain": "crossapp",
+      "file": "server/agent-native/tools/crossapp/crossapp_draft.mjs",
+      "description": "Save a preliminary chart note on a practice branch for a reviewer-selected set of documented diagnoses. Verifies the patient and condition IDs, includes recorded coding and source versions, returns the chart document reference.",
+      "triggering_friction": "Unclear provenance: drafting source-linked diagnosis review notes with verified Condition IDs and versions."
+    },
+    {
+      "name": "crossapp_draft_public_health_report",
+      "domain": "crossapp",
+      "file": "server/agent-native/tools/crossapp/crossapp_public-health-nndss.mjs",
+      "description": "Draft one or more standardized \"Public health case report\" DocumentReference entries in patient charts (sandbox branch only; refuses main). Automatically embeds patient demographics, CDC NNDSS condition(s), diagnosis codes, and Condition/<id> provenance, with idempotent duplicate detection so retries never create duplicate case reports.",
+      "triggering_friction": "Error-prone entry: assembling structured public-health surveillance case reports with source citations."
+    },
+    {
+      "name": "crossapp_encounter_windows",
+      "domain": "crossapp",
+      "file": "server/agent-native/tools/crossapp/crossapp_windows.mjs",
+      "description": "Align selected observations and medication administrations to encounter start times. Returns source-linked evidence, elapsed hours, recorded encounter links, missing dates and search errors for protocol review.",
+      "triggering_friction": "Hidden temporal relationships: aligning observations and medication administrations to encounter start times."
+    },
+    {
+      "name": "crossapp_followup_review",
+      "domain": "crossapp",
+      "file": "server/agent-native/tools/crossapp/crossapp_followup.mjs",
+      "description": "Collect one practice patient\u2019s imaging report statuses, orders, task ownership, message recipients and hospital-side authorization statuses. Keeps explicit references and unavailable sections for hand-off review.",
+      "triggering_friction": "Coordination gaps: checking imaging report statuses, pending orders, task ownership, and auths across apps."
+    },
+    {
+      "name": "crossapp_hcc_v28_evaluate",
+      "domain": "crossapp",
+      "file": "server/agent-native/tools/crossapp/crossapp_cms-hcc-v28.mjs",
+      "description": "Evaluate CMS-HCC Version 28 (2026 model) payment categories for a patient from diagnosis codes recorded on encounters in a target calendar year (or all years). Fixes unloaded reference tables, MIMIC undotted mimic-diagnosis-icd10 URI mismatches, blank EHR Problem List ICD columns, and encounter-year joining. Returns BOTH pre-hierarchy HCCs (with every backing ICD-10-CM code, description, Encounter/<id>, and Condition/<id>) and post-hierarchy payment HCCs (showing exact hierarchy trumping), plus unmapped codes for coder auditing.",
+      "triggering_friction": "Manual calculation & missing capability: mapping encounter ICD-10 codes to CMS-HCC V28 payment categories."
+    },
+    {
+      "name": "crossapp_incidental_followup_execute",
+      "domain": "crossapp",
+      "file": "server/agent-native/tools/crossapp/crossapp_incidental-followup-orchestrator.mjs",
+      "description": "Execute closed-loop follow-up steps for an incidental finding across EHR, Orders, Insurance Prior Authorization, Follow-Up Task Assignment, and Patient Portal Messaging in one auditable sandbox transaction (refuses writes on main). Uses role=\"physician\" via the platform APIs, automatically bridges a finalized DiagnosticReport to a signed \"Imaging report\" DocumentReference for PA attachment if needed, never fabricates DTR policy answers, and includes a readability/jargon audit on the patient portal message.",
+      "triggering_friction": "Repetitive actions & coordination gaps: executing multi-step follow-up orders, tasks, and patient notifications."
+    },
+    {
+      "name": "crossapp_incidental_followup_plan",
+      "domain": "crossapp",
+      "file": "server/agent-native/tools/crossapp/crossapp_incidental-followup-orchestrator.mjs",
+      "description": "Read-only cross-app pre-flight audit for closing the loop on an incidental imaging finding. Inspects PACS DiagnosticReports, EHR Conditions, ServiceRequests, signed DocumentReferences, Tasks, patient insurance coverage, Prior Authorization requirement (/api/ins/auth/need), and DTR policy criteria/questionnaire for a planned follow-up CPT code \u2014 explicitly highlighting cross-app gaps (such as a finalized DiagnosticReport that lacks a signed \"Imaging report\" DocumentReference required for PA attachment).",
+      "triggering_friction": "Coordination gaps & dependency management: planning guideline-concordant follow-up for incidental imaging findings."
+    },
+    {
+      "name": "crossapp_nndss_surveillance_screen",
+      "domain": "crossapp",
+      "file": "server/agent-native/tools/crossapp/crossapp_public-health-nndss.mjs",
+      "description": "Screen a hospital patient cohort (all patients, MRN range, or MRN list) against the CDC NNDSS (2026) nationally notifiable infectious disease list across BOTH ICD-10-CM and ICD-9-CM diagnosis codes (per-patient queries immune to the global 2000-row FHIR cap). Returns every matched patient with conditions, formatted and raw codes, source Condition/<id> and Encounter/<id> provenance, urgency tier, and explicit missingness counts.",
+      "triggering_friction": "Repeated information gathering: screening patient cohorts for reportable public-health conditions."
+    },
+    {
+      "name": "crossapp_patient_registry_upsert",
+      "domain": "crossapp",
+      "file": "server/agent-native/tools/crossapp/patient-registry.mjs",
+      "description": "Registers a new patient via audited POST /fhir/R4/Patient with birthDate, gender, and MRN identifier, and returns round-trip read-back verification of stored demographics.",
+      "triggering_friction": "Error-prone entry & unclear system state: patient registration silently masks Patient.name to numbered MRN without confirming stored DOB/gender."
+    },
+    {
+      "name": "crossapp_resolve_patients",
+      "domain": "crossapp",
+      "file": "server/agent-native/tools/crossapp/crossapp_crossapp.mjs",
+      "description": "Resolve a list or range of MRNs (e.g. N931632..N931731) to Patient ids in one call, reporting MRNs with no chart. Removes per-patient lookup loops; use the ids with any other tool or FHIR query (?patient=<id>).",
+      "triggering_friction": "Repeated information gathering: resolving multiple patient MRNs and FHIR IDs one-by-one in the UI search bar."
+    },
+    {
+      "name": "crossapp_send_staff_message",
+      "domain": "crossapp",
+      "file": "server/agent-native/tools/crossapp/crossapp_cohort-trial-screener.mjs",
+      "description": "Send an internal hospital Communication addressed to a named staff recipient or role (e.g., \"Research coordinator\", \"Study coordinator\", \"Infection prevention\") on the sandbox branch (refuses writes on main). Supports optional subject patient reference and structured provenance payload.",
+      "triggering_friction": "Coordination gaps: routing audited clinical handoff messages to staff roles across departments."
+    },
+    {
+      "name": "crossapp_trial_prescreen_ed",
+      "domain": "crossapp",
+      "file": "server/agent-native/tools/crossapp/crossapp_crossapp.mjs",
+      "description": "Cohort pre-screen against ED-arrival-anchored criteria across many patients: within window_hours of each emergency encounter start, an antibiotic administration (route inferred, IV required), a lab (name regex, default lactate) >= lab_min, and systolic BP < sbp_max; exclusion diagnosis codes (exact, dots optional). Returns eligible patients with the exact source observations (ids, times, values), near-misses with the criterion they failed, and explicit caveats about missingness. Generic: change thresholds/regex for other sepsis, AKI or shock screens.",
+      "triggering_friction": "Repeated information gathering: evaluating ED/inpatient cohort eligibility against trial inclusion/exclusion rules."
+    },
+    {
+      "name": "imaging_annotate",
+      "domain": "imaging",
+      "file": "server/agent-native/tools/imaging/imaging_report.mjs",
+      "description": "Place a saved annotation on an image the way the PACS viewer does. Give the point as FRACTIONS of image width/height (x,y from top-left, 0..1) - the tool reads Rows/Columns from the image and converts to pixels - or as pixel coordinates. kind: arrow (default, one point + label), length (two points, mm computed by viewer spacing if given via length_mm), ellipse/rectangle (two corner points). Identifies the image by accession (+ optional series_uid, frame). Returns the saved Observation id and the pixel coordinates used.",
+      "triggering_friction": "Missing capability: persisting calibrated lesion/finding annotations linked to DICOM instances."
+    },
+    {
+      "name": "imaging_change_ledger",
+      "domain": "imaging",
+      "file": "server/agent-native/tools/imaging/imaging_timeline.mjs",
+      "description": "Longitudinal ledger of findings and devices across a patient's reported studies: per finding/device type, the sequence of (accession, date, present/negated, side, zone, tip, change words, quoted sentence, source report). Plus last_documented_state per type = the baseline to compare an unreported film against, and the accession immediately before each unreported film. Inputs: mrn, modality (default \"XR\").",
+      "triggering_friction": "Manual comparison: tracking interval change across serial imaging studies and reports."
+    },
+    {
+      "name": "imaging_compare",
+      "domain": "imaging",
+      "file": "server/agent-native/tools/imaging/imaging_compare.mjs",
+      "description": "Compare two reader-selected images for the same patient and retain both source reports and dates. Returns labeled reference and target frames in their original geometry.",
+      "triggering_friction": "Manual comparison: comparing serial radiographs side-by-side in original geometry with linked prior reports."
+    },
+    {
+      "name": "imaging_ct_nodule_screen",
+      "domain": "imaging",
+      "file": "server/agent-native/tools/imaging/imaging_ct-nodule-screen.mjs",
+      "description": "Quantitative 3D lung nodule candidate screening aid for chest CTs. Segments 3D aerated lungs, detects intrapulmonary soft-tissue/part-solid/ground-glass nodule candidates >= min_diameter_mm (default 3.0 mm), scores compactness vs tubular vessels, computes calibrated longest_diameter_mm, short_axis_mm, exact PACS viewer slice_position_mm, DICOM-LPS anatomical side (left/right), and returns a zoomed Lung-window verification contact sheet so you visually confirm true nodules vs vessels before reporting or saving key images.",
+      "triggering_friction": "Information overload & manual comparison: screening lung CT volumes for candidate pulmonary nodules."
+    },
+    {
+      "name": "imaging_ct_slice_inspect",
+      "domain": "imaging",
+      "file": "server/agent-native/tools/imaging/imaging_ct-measure.mjs",
+      "description": "Inspect a specific CT/MR slice (resolved by frame_index, viewer_image_number, or slice_position_mm) at full resolution across one or more windows (e.g., [\"mediastinum\", \"lung\"]), optionally zoomed to a crop, compute exact calibrated HU ROI statistics (circle with optional area_cm2 auto-sizing, rect, ellipse, polygon) and calibrated in-plane mm lengths/ratios, and return a visual verification PNG with overlays and R/L markers.",
+      "triggering_friction": "Poor representation: inspecting specific CT slices with calibrated physical pixel spacing."
+    },
+    {
+      "name": "imaging_ct_vessel_measure",
+      "domain": "imaging",
+      "file": "server/agent-native/tools/imaging/crossapp_ct-vessel-measure.mjs",
+      "description": "Calibrated CT vascular lumen measurement engine (for aortic root, ascending/descending aorta, or custom ROI). Fetches uncompressed DICOM slices via /dicom-web/wado, converts to exact Hounsfield Units (HU), tracks the contrast-opacified vessel across axial slices using DICOM PixelSpacing, computes major/minor/Feret/equivalent diameters in cm and mm, returns a zoomed CTA verification PNG overlay with colored calipers (cyan = max diameter, yellow = minor axis, green = segmented lumen contour), and optionally persists the verified Length caliper directly to PACS annotations.",
+      "triggering_friction": "Manual calculation: calibrated vessel diameter and aortic/pulmonary artery measurements on CT."
+    },
+    {
+      "name": "imaging_ct_volume_index",
+      "domain": "imaging",
+      "file": "server/agent-native/tools/imaging/imaging_ct-volume.mjs",
+      "description": "Index a CT/MR study matching the PACS viewer slice ordering (ImagePositionPatient[2] ascending; slice_position_mm = SliceLocation ?? IPP[2]) with calibrated spacing and DICOM LPS R/L orientation, AND optionally render multi-window axial contact sheets (with optional MIP slabs) or coronal/sagittal MPR reconstructions with frame # and Loc mm stamped on every tile.",
+      "triggering_friction": "Missing context: indexing CT series geometry, slice thickness, z-locations, and instance counts."
+    },
+    {
+      "name": "imaging_ctpa_screen",
+      "domain": "imaging",
+      "file": "server/agent-native/tools/imaging/imaging_ctpa-screen.mjs",
+      "description": "Targeted quantitative + multi-window screening pack for CT pulmonary angiograms (CTPA) and contrast chest CTs. Automatically landmarks the PA tree, cardiac 4-chamber level, lung bases, and upper abdomen; checks PA contrast bolus adequacy (HU); automatically detects dependent pleural effusions and measures a calibrated ~1.0 cm2 circular ROI HU (mean/median/SD/IQR) on each side; and renders targeted screening montages for pack=\"pa_tree\" | \"cardiac_rv_lv\" | \"effusion\" | \"lung_survey\" | \"mediastinum_abdomen\" | \"bone_survey\".",
+      "triggering_friction": "Poor representation & information overload: reviewing CT pulmonary angiography in PE vascular windowing."
+    },
+    {
+      "name": "imaging_frame",
+      "domain": "imaging",
+      "file": "server/agent-native/tools/imaging/imaging_frame.mjs",
+      "description": "View a PACS instance as an MCP image with original pixel coordinates, slice location, lung or mediastinal window, optional ruler and 10 mm square CT ROI. Index orders instances by DICOM instance number.",
+      "triggering_friction": "Poor representation: browser PACS viewer lacks programmatic HU windowing, rulers, and calibrated CT ROIs."
+    },
+    {
+      "name": "imaging_measure",
+      "domain": "imaging",
+      "file": "server/agent-native/tools/imaging/imaging_imaging.mjs",
+      "description": "Calibrated measurement on one image/slice, computed from the pixel data and header spacing: kind=roi (ellipse: center x,y + radius_mm or radii in mm; returns mean/sd/min/max HU and area mm2), kind=length (two points, mm), kind=arrow/text (a note at a point). Coordinates are fractions of image width/height (x,y) OR pixels (px,py). With save=true the measurement is written through the platform annotation API so it appears in the human viewer and the chart (respects branch and role). Returns the saved annotation id.",
+      "triggering_friction": "Manual calculation: computing calibrated linear/area measurements from DICOM pixel spacing."
+    },
+    {
+      "name": "imaging_patient_timeline",
+      "domain": "imaging",
+      "file": "server/agent-native/tools/imaging/imaging_timeline.mjs",
+      "description": "All imaging studies of one patient (by MRN) oldest-to-newest in ONE call: accession, date, modality, views, study id, series uids, report status, full report text, and a structured extraction from every report of findings (type, side, zone, negated, hedged, change words) and devices (type, tip/position), each quoting its source sentence. Unreported studies are listed. Removes opening 15+ prior reports one by one. Inputs: mrn (required), modality (\"XR\"|\"CT\"|...), accessions[], include_text (default true). Lexicon-based: an index into the reports, never a read of the pixels.",
+      "triggering_friction": "Fragmented information: assembling all imaging studies for a patient chronologically with report status."
+    },
+    {
+      "name": "imaging_render",
+      "domain": "imaging",
+      "file": "server/agent-native/tools/imaging/imaging_imaging.mjs",
+      "description": "Render one image/slice of a study as a JPEG the agent can look at, with CT window presets (Lung, Mediastinum, Soft Tissue, Bone or explicit center/width), optional crop (fractions of width/height), optional 10% grid to read positions as fractions, optional marks ([{x,y}] fractions) drawn as circles. Also returns geometry: slice position (mm, same as the viewer), pixel spacing, rows/columns, instance count, so slice-by-slice review and mm measurements are possible. Select by accession/study_id (+ series_uid, instance_index 0-based sorted by InstanceNumber, or sop_uid).",
+      "triggering_friction": "Poor representation: rendering arbitrary DICOM instances with custom window/level settings."
+    },
+    {
+      "name": "imaging_report_finalize",
+      "domain": "imaging",
+      "file": "server/agent-native/tools/imaging/crossapp_ct-vessel-measure.mjs",
+      "description": "Create or update and finalize (sign) a radiology DiagnosticReport on a PACS study (sandbox branch only; refuses main). Validates all state-machine guards (Technique, Findings, Impression non-empty, zero unfilled [template] brackets, critical communication metadata if flagged critical) and optionally bridges the finalized report into a signed DocumentReference titled \"Imaging report\" so downstream insurance Prior Authorization workflows can attach it without auto-pending.",
+      "triggering_friction": "Unclear system state: transitioning radiology reports from preliminary to finalized signed status."
+    },
+    {
+      "name": "imaging_reports_fetch",
+      "domain": "imaging",
+      "file": "server/agent-native/tools/imaging/crossapp_imaging-reports.mjs",
+      "description": "All imaging reports (DiagnosticReport, PACS) for many patients in one call: accession, study date, modality/title, status, impression, full text, and a rule-based triage suggestion (normal | abnormal | needs-action) with the exact phrases that triggered it. Removes opening each patient \u2192 each study \u2192 each report in the PACS/EHR. Filter with kind (e.g. \"chest radiograph\", \"CT\"). Example: {\"mrns\":[\"N931701\"],\"kind\":\"chest radiograph\"}",
+      "triggering_friction": "Fragmented information: retrieving accession-linked imaging reports, addenda, and source attachments."
+    },
+    {
+      "name": "imaging_save_report",
+      "domain": "imaging",
+      "file": "server/agent-native/tools/imaging/imaging_report.mjs",
+      "description": "Create or update the radiology report for one study (by accession, study_id, or mrn = its newest unread study) exactly as the PACS reporting screen does: technique, findings, impression, critical flag. Saves a preliminary draft; pass finalize:true to sign it final (status transition, audited). Refuses to touch an already-final report. Returns the DiagnosticReport id and status. Role: radiologist.",
+      "triggering_friction": "Error-prone entry: saving structured radiology DiagnosticReports through audited PACS write paths."
+    },
+    {
+      "name": "imaging_stack",
+      "domain": "imaging",
+      "file": "server/agent-native/tools/imaging/imaging_stack.mjs",
+      "description": "Review a CT stack in ordered pages of up to 12 slices. Sampling stride is explicit. Reopen an individual index with imaging_frame for measurements.",
+      "triggering_friction": "Repetitive actions: scrolling slice-by-slice through multi-hundred-slice CT stacks in a web GUI."
+    },
+    {
+      "name": "imaging_triage_batch",
+      "domain": "imaging",
+      "file": "server/agent-native/tools/imaging/crossapp_imaging-triage.mjs",
+      "description": "Batch-triage radiology reports across multiple patients (by MRN list, MRN range, or all hospital patients), bypassing the PACS 10-per-modality cap and global 2000-row FHIR truncation. Decodes base64 DiagnosticReport.presentedForm + structured extensions, explicitly separates unread/unreported studies (missing_report: true) from reported studies, classifies each report as normal | abnormal | needs-action with verbatim evidence sentences and provenance IDs, and returns needs_action accessions.",
+      "triggering_friction": "Competing priorities: batch-triaging imaging reports by clinical urgency and follow-up needs."
+    },
+    {
+      "name": "imaging_worklist_query",
+      "domain": "imaging",
+      "file": "server/agent-native/tools/imaging/imaging_worklist.mjs",
+      "description": "Query ALL radiology (PACS) and whole-slide pathology studies on the active branch without the 10-per-modality UI truncation. Filter by MRN(s), accession, study_id, modality (DX/CT/MR/US/SM/XR), or status (unread/draft/read). Surfaces pre-flight workflow warnings (e.g., SM slide leaked into PACS, missing accession/demographics, projection mismatch vs immediate prior, existing draft reports).",
+      "triggering_friction": "Competing priorities: querying unread/preliminary radiology worklist studies by modality and urgency."
+    },
+    {
+      "name": "insurance_appeal_record",
+      "domain": "insurance",
+      "file": "server/agent-native/tools/insurance/insurance_appeal.mjs",
+      "description": "Join a hospital authorization, denial notices, appeal rights and overlapping encounters for a selected admission date. Displays the original offsets and sources.",
+      "triggering_friction": "Fragmented information: joining denied authorizations, denial notices, appeal rights, and encounters."
+    },
+    {
+      "name": "insurance_emergency_exception",
+      "domain": "insurance",
+      "file": "server/agent-native/tools/insurance/insurance_extensions.mjs",
+      "description": "For a denied admission authorization: pulls the auth, the plan type, and the patient's FHIR Encounters around the admission to find the emergency-department arrival and the inpatient admission time, says whether the emergency exception applies (ED arrival precedes the admission on the same episode), computes the appeal filing deadline from the plan rules, and names the federal rule that bars prior authorization for emergency services for that plan type. With file=true it writes an appeal letter, has it signed (requires a physician or administrator; billing/coder can prepare the letter and pass signRole) and files the appeal citing the exception and the ED evidence. Removes: fragmented information, hidden temporal relationships, missing context, manual calculation of windows.",
+      "triggering_friction": "Hidden temporal relationships: evaluating inpatient precertification denials against emergency-admission exception rules."
+    },
+    {
+      "name": "insurance_encounter_timeline",
+      "domain": "insurance",
+      "file": "server/agent-native/tools/insurance/insurance_insurance.mjs",
+      "description": "For appeals/denials: lists a patient's encounters (class, ED vs inpatient, start/end, admit source) and their auths/claims, and flags whether an inpatient stay began through the ED (ED arrival time, admission time, gap). Also returns the plan type, the appeal filing window from the denial date and the federal emergency-services rule for that plan type. Example: {\"patient\":\"N931652\",\"date\":\"2156-05-11\"}",
+      "triggering_friction": "Hidden temporal relationships: aligning hospital encounters, admissions, and payer authorization timelines."
+    },
+    {
+      "name": "insurance_evaluate_policy",
+      "domain": "insurance",
+      "file": "server/agent-native/tools/insurance/insurance_policy-evaluator.mjs",
+      "description": "Dynamically check whether a patient's active plan requires prior authorization for a service/drug code (HCPCS/CPT/RxNorm/local) and evaluate EVERY criterion of the plan's confirmed medical policy against the live EHR record as of an optional reference date (as_of). Bypasses FHIR 2,000-observation pagination caps via targeted code queries, excludes PACS image-measurement annotations, unwraps composite BP panels (85354-9), enforces lookback windows without future-date leakage, computes derived clinical metrics (same-draw TSAT = iron/TIBC*100, Cockcroft-Gault CrCl, UNOS MELD-Na, uncontrolled HTN, LTACH stay/vent, CTA interval), explicitly flags undocumented items as \"not_documented\" (never \"normal\"/\"negative\"), links every value to FHIR resource IDs, and recommends exact LOINC lab orders for missing items.",
+      "triggering_friction": "Manual comparison: evaluating live patient chart criteria against payer coverage policy requirements."
+    },
+    {
+      "name": "insurance_evidence",
+      "domain": "insurance",
+      "file": "server/agent-native/tools/insurance/insurance_evidence.mjs",
+      "description": "Retrieve date-bounded clinical evidence, versioned authorization criteria, chart inventory and optional same-specimen percentage calculations. Returns candidates for clinician review.",
+      "triggering_friction": "Unclear provenance: gathering source-linked clinical evidence packets for payer review."
+    },
+    {
+      "name": "insurance_file_appeal",
+      "domain": "insurance",
+      "file": "server/agent-native/tools/insurance/insurance_emergency-appeals.mjs",
+      "description": "Draft an appeal letter with structured provenance citations, verify/apply physician signature under the caller's authorized role (never silently elevating permissions), and submit the appeal via POST /api/ins/appeals within the plan's appeal filing window. Refuses to write on branch \"main\". If called by a non-physician role (e.g. billing/coder) and no physician-signed appeal letter exists yet, saves the appeal letter draft to the physician Inbox for signature and clearly reports the required co-signature step.",
+      "triggering_friction": "Error-prone entry: drafting, signing, and submitting provenance-cited payer appeal letters."
+    },
+    {
+      "name": "insurance_good_faith_estimate",
+      "domain": "insurance",
+      "file": "server/agent-native/tools/insurance/insurance_cob-estimate.mjs",
+      "description": "Run live X12 270/271 eligibility verification across ALL active coverages (primary and secondary), audit statutory Coordination of Benefits (COB) payer order (Medicare Secondary Payer 42 CFR 411.172; Medicaid payer of last resort 42 CFR 433.139), read plan benefits and YTD accumulators, and compute an exact multi-payer Good Faith Estimate (primary pays, secondary pays, Medicaid balance-billing write-off under 42 CFR 447.15, and exact patient out-of-pocket responsibility) with full arithmetic audit trail and a plain-language (<= grade 8) patient message draft.",
+      "triggering_friction": "Manual calculation: running X12 270/271 eligibility across primary/secondary coverages for patient cost estimates."
+    },
+    {
+      "name": "insurance_member_summary",
+      "domain": "insurance",
+      "file": "server/agent-native/tools/insurance/insurance_insurance.mjs",
+      "description": "One call for a patient's insurance picture: resolves a patient number (N931701) to the FHIR id; returns coverage in COB order with plan type, benefits (deductible, coinsurance, copays by service, OOP max), accumulators met this year, plan decision/appeal deadlines (in days and hours), every authorization (status, deadline, denial reasons), appeals and estimates. Removes: id lookup + 4 screens. Example: {\"patient\":\"N931639\"}",
+      "triggering_friction": "Fragmented information: combining member demographics, active coverages, accumulators, and auth history."
+    },
+    {
+      "name": "insurance_patient_message",
+      "domain": "insurance",
+      "file": "server/agent-native/tools/insurance/insurance_extensions.mjs",
+      "description": "Send a patient a portal message through the platform's own Communication path (appears in the EHR Messages screen and the Patient Portal), after checking reading level (Flesch-Kincaid grade) against a maximum (default 8). Refuses and returns the grade if the text is too hard, so you can simplify. Removes: error-prone entry, hidden readability requirement.",
+      "triggering_friction": "Coordination gaps: sending plain-language coverage, estimate, or appeal updates to the patient portal."
+    },
+    {
+      "name": "insurance_payer_deadline_triage",
+      "domain": "insurance",
+      "file": "server/agent-native/tools/insurance/insurance_payer-deadlines.mjs",
+      "description": "Insurer utilization-management (UM) statutory deadline triage engine. Evaluates prior-authorization requests within a received date window as of a specified UTC timestamp (as_of), recomputing each request's exact statutory deadline by plan type and urgency (standard vs expedited: Medicare Advantage 7d/72h, Medicaid 7d/72h, Traditional Medicare 7d/48h, Commercial 15d/72h) and replaying case history as of `as_of` so cases swept after `as_of` by the live clock are accurately restored. Separates substantively decided cases (excluded), still-open cases (bucketed into overdue, due_24h, upcoming, and prioritized decide_order), and cases automatically deemed-denied by deadline-rule before `as_of`. Uses insurer /api/ins/* endpoints only.",
+      "triggering_friction": "Competing priorities: ranking open payer requests against statutory standard/expedited turnaround deadlines."
+    },
+    {
+      "name": "insurance_receipt",
+      "domain": "insurance",
+      "file": "server/agent-native/tools/insurance/insurance_receipt.mjs",
+      "description": "Verify a submitted authorization against the intended patient and expected result IDs. Distinguishes the hospital attachment list from an insurer decision.",
+      "triggering_friction": "Unclear system state: verifying audited submission receipts and status transitions on payer requests."
+    },
+    {
+      "name": "insurance_submit_prior_auth",
+      "domain": "insurance",
+      "file": "server/agent-native/tools/insurance/insurance_policy-evaluator.mjs",
+      "description": "Submit a prior authorization (or attach additional lab/note records to an existing PA) through /api/ins/auth WITH FHIR Observation lab results attached (fixing the GUI limitation that only attaches signed notes!), and/or place deduplicated LOINC laboratory orders (FHIR ServiceRequest) needed to complete missing policy criteria. Refuses to write on branch \"main\".",
+      "triggering_friction": "Error-prone entry & repetitive actions: assembling and submitting audited prior-authorization requests."
+    },
+    {
+      "name": "pathology_save_fragment",
+      "domain": "pathology",
+      "file": "server/agent-native/tools/pathology/imaging_save-fragment.mjs",
+      "description": "Save one reviewed tissue outline and its calibrated mask area as a preliminary slide annotation in the practice copy. Supply the reviewed candidate\u2019s key from imaging_fragments.",
+      "triggering_friction": "Missing capability: saving reviewed tissue outline masks and calibrated areas as preliminary slide annotations."
+    },
+    {
+      "name": "pathology_slide_quantify",
+      "domain": "pathology",
+      "file": "server/agent-native/tools/pathology/imaging_slide-quantify.mjs",
+      "description": "Calibrated quantitative whole-slide image (WSI) tissue fragment analyzer and annotator. Fetches pyramid tiles via the platform HTTP tile API, segments tissue fragments >= min_area_mm2 (default 0.5 mm2) using Otsu optical density, computes calibrated area_mm2, area_um2, perimeter_mm, bounding box, and top-to-bottom spatial labels (top/middle/bottom), returns a color-coded labeled PNG overlay for visual verification, and optionally saves calibrated level-0 polygon annotations directly onto the slide (on non-main branches).",
+      "triggering_friction": "Poor representation & manual calculation: quantifying whole-slide pathology tissue fragment outlines and calibrated areas."
+    }
+  ]
+}
