@@ -7,6 +7,9 @@ import { createRequire } from 'node:module';
 import { startTestServer } from '../support/helpers.mjs';
 import { hashPassword } from '../../server/lib/accounts.mjs';
 import { REPO_ROOT } from '../../server/db/index.mjs';
+import fs from 'node:fs';
+// The admin sign-in and the sign-in log are an optional module (server/lib/signin-admin.mjs) that only the deployed sites have.
+const ADMIN_LOG = fs.existsSync(path.join(REPO_ROOT, 'server/lib/signin-admin.mjs'));
 
 const require = createRequire(import.meta.url);
 let chromium;
@@ -33,7 +36,9 @@ await step('a made-up address is refused; Admin is offered only to the admin\'s 
   await page.fill(t('email-input'), 'someone@made-up.test'); await page.click(t('login-submit')); await page.waitForFunction(() => /Please enter a real email address\./.test(document.querySelector('[data-testid="login-note"]').textContent));
   await page.fill(t('email-input'), '  Someone@Mail.Test '); await page.locator(t('email-input')).blur(); await page.waitForFunction(() => document.querySelector('[data-testid="email-input"]').value === 'someone@mail.test');
   await page.waitForTimeout(300); assert.equal(await page.locator(`${t('login-role')} option[value="admin"]`).count(), 0);
-  await page.fill(t('email-input'), ADMIN); await page.locator(t('email-input')).blur(); await page.waitForSelector(`${t('login-role')} option[value="admin"]`, { state: 'attached' });
+  await page.fill(t('email-input'), ADMIN); await page.locator(t('email-input')).blur();
+  if (!ADMIN_LOG) { await page.waitForTimeout(300); assert.equal(await page.locator(`${t('login-role')} option[value="admin"]`).count(), 0, 'no Admin without the admin module'); return; }
+  await page.waitForSelector(`${t('login-role')} option[value="admin"]`, { state: 'attached' });
   assert.equal(await page.isVisible(t('admin-password')), false); await page.selectOption(t('login-role'), 'admin'); assert.equal(await page.isVisible(t('admin-password')), true);
   await page.fill(t('admin-password'), 'wrong'); await page.click(t('login-submit')); await page.waitForFunction(() => /Admin sign-in failed/.test(document.querySelector('[data-testid="login-note"]').textContent));
 });
@@ -46,7 +51,7 @@ await step('Patient: no further question; the portal shows the patient number an
   assert.equal((await page.goto(`${s.base}/admin/`)).status(), 404);
   await page.goto(`${s.base}/portal/`); await page.click(t('logout')); await page.waitForSelector(t('email-form')); assert.equal((await page.goto(`${s.base}/portal/`)).url().replace(s.base, ''), '/', 'sent back to the sign-in page');
 });
-await step('Admin: the right password opens the desktop with an Admin link; the admin page lists sign-ins and unlock attempts', async () => {
+if (ADMIN_LOG) await step('Admin: the right password opens the desktop with an Admin link; the admin page lists sign-ins and unlock attempts', async () => {
   await page.goto(`${s.base}/`); await page.waitForSelector(t('email-form')); await page.fill(t('email-input'), ADMIN); await page.locator(t('email-input')).blur(); await page.waitForSelector(`${t('login-role')} option[value="admin"]`, { state: 'attached' });
   await page.selectOption(t('login-role'), 'admin'); await page.fill(t('admin-password'), PASSWORD); await page.click(t('login-submit')); await page.waitForSelector(t('dock'));
   assert.equal(await page.locator(t('admin-link')).getAttribute('hidden'), null, 'the Admin link is there for an admin');

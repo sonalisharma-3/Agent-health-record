@@ -1,19 +1,24 @@
-// The hosted sign-in. Anyone with a real email address comes in with a role they choose; Admin is for the emails in
-// ADMIN_EMAILS with the admin password. Everything the browser holds is in ONE signed cookie named __session (the
-// only cookie Firebase Hosting passes through): whether this browser is unlocked, and who is signed in. Each
-// sign-in attempt is recorded. Emails and IP addresses are kept only in those records and shown only to an admin:
-// everywhere else a person is a hashed id.
-import { randomBytes, randomUUID, createHmac, createHash, timingSafeEqual } from 'node:crypto';
+// The hosted sign-in. Anyone with a real email address comes in with a role they choose. Everything the browser holds
+// is in ONE signed cookie named __session (the only cookie Firebase Hosting passes through): whether this browser is
+// unlocked, and who is signed in. A person is known everywhere by a hashed id, never by the email.
+// SIGNIN_ROLES (comma-separated role ids) narrows the roles offered; unset, every role of the map in force is offered.
+// The site owner's admin sign-in and sign-in log are an optional module, ./signin-admin.mjs, that is not part of this
+// repository: without it there is no Admin choice, no /admin page, and no email or IP address is recorded.
+import { randomBytes, createHmac, createHash, timingSafeEqual } from 'node:crypto';
 import dnsPromises from 'node:dns/promises';
 import { HttpError } from './http.mjs';
 import { PERSON_ROLES, verifyPassword } from './accounts.mjs';
 import { mrnOf } from './clinical-rules.mjs';
 import { ROLES } from './roles.mjs';
 
+let adminModule = null; // the optional admin sign-in and sign-in log (see the note above)
+try { adminModule = await import('./signin-admin.mjs'); } catch (err) { if (err?.code !== 'ERR_MODULE_NOT_FOUND' || !String(err.message).includes('signin-admin.mjs')) throw err; }
+/** The roles offered at sign-in: SIGNIN_ROLES when set (only roles of the map in force), otherwise every role. */
+export const signInRoles = (env = process.env) => { const want = String(env.SIGNIN_ROLES || '').split(',').map((x) => x.trim()).filter(Boolean); const ok = want.filter((r) => PERSON_ROLES.includes(r)); return ok.length ? ok : PERSON_ROLES; };
+
 const COOKIE = '__session'; const SESSION_MS = 12 * 3600e3; const ADMIN_MS = 8 * 3600e3; const DAY = 24 * 3600e3; const UNLOCK_MS = 30 * DAY; const UNLOCK_TRIES = 10; const HOUR = 3600e3;
-const LOCK_AFTER = 5; const LOCK_MS = 15 * 60e3; const DNS_MS = 3000;
+const DNS_MS = 3000;
 export const ROLE_LABELS = { ...Object.fromEntries(ROLES.map((r) => [r.id, r.label])), administrator: 'Administrator', physician: 'Physician', nurse: 'Nurse', coder: 'Coder', patient: 'Patient', 'payer-medical-director': 'Insurance Payer' };
-export const RESULTS = { success: 'Success', 'bad-email': 'Bad email', 'admin-refused': 'Admin refused', 'wrong-admin-password': 'Wrong admin password', 'locked-out': 'Locked out', 'signed-out': 'Signed out' };
 const FORMAT = /^[a-z0-9.!#$%&'*+/=?^_`{|}~-]+@(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,24}$/;
 export const cleanEmail = (v) => String(v ?? '').trim().toLowerCase();
 export const validFormat = (email) => email.length <= 254 && FORMAT.test(email) && !email.includes('..');
@@ -37,11 +42,10 @@ export function createDomainCheck({ dns = dnsPromises, timeoutMs = DNS_MS, now =
 
 export function createEmailSignIn({ store, secret, adminEmails = [], adminPasswordHash = null, restricted = false, dns = undefined, dnsTimeoutMs = undefined, secureCookie = true, unlockKey = null }) {
   if (!secret || String(secret).length < 32) throw new Error('SESSION_SECRET must be set to a long random value (npm run session-secret)');
-  const admins = new Set(adminEmails.map(cleanEmail).filter(Boolean)); const domainOk = createDomainCheck({ dns, ...(dnsTimeoutMs ? { timeoutMs: dnsTimeoutMs } : {}) });
+  const roles = signInRoles(); const domainOk = createDomainCheck({ dns, ...(dnsTimeoutMs ? { timeoutMs: dnsTimeoutMs } : {}) });
   const mac = (v) => createHmac('sha256', secret).update(String(v)).digest('base64url');
   /** The id a person is known by everywhere outside the sign-in records: a keyed hash of the email, never the email. */
   const hashedId = (email) => `u-${createHmac('sha256', secret).update(`person:${email}`).digest('hex').slice(0, 20)}`;
-  const fails = new Map(); // admin password: key (email or ip) -> { n, until }
   const unlockTries = new Map(); // ip -> [times]
   const ipOf = (req) => String(req.headers['x-forwarded-for'] || '').split(',')[0].trim() || req.socket?.remoteAddress || 'unknown';
   const browserOf = (req) => String(req.headers['user-agent'] || '').slice(0, 300);
@@ -60,11 +64,12 @@ export function createEmailSignIn({ store, secret, adminEmails = [], adminPasswo
     const payload = Buffer.from(JSON.stringify(state)).toString('base64url'); return `${COOKIE}=${payload}.${mac(payload)}${flags}; Max-Age=${Math.floor((until - now) / 1000)}`;
   }
   const sessionOf = (req) => { const s = read(req).s; return s ? { personId: s.id, role: s.role === 'payer-reviewer' ? 'payer-medical-director' : s.role, patientId: s.pid ?? null, patientNumber: s.pn ?? null, admin: Boolean(s.adm), expires: s.exp } : null; };
+  const owner = adminModule ? adminModule.createAdminLog({ store, adminEmails: adminEmails.map(cleanEmail).filter(Boolean), adminPasswordHash, verifyPassword, unlockKey, roles, ipOf, browserOf, sessionOf }) : null;
 
   // ---------- the private unlock: with TEST_UNLOCK_KEY set, nothing answers until this browser has visited /unlock/<key> ----------
   const sameKey = (a, b) => { const x = createHash('sha256').update(String(a)).digest(); const y = createHash('sha256').update(String(b)).digest(); return timingSafeEqual(x, y); };
   const notFound = (res) => { res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'private, no-store', 'X-Robots-Tag': 'noindex' }); res.end('Not found'); return false; };
-  const noteUnlock = (req, success, why = null) => store.transaction((tx) => tx.save('UnlockAttempt', { resourceType: 'UnlockAttempt', id: randomUUID(), at: tx.now(), ip: ipOf(req), browser: browserOf(req), success, result: success ? 'unlocked' : why || 'wrong-key' }, { updatedBy: 'unlock' })).catch((err) => console.error('unlock record:', err.message));
+  const noteUnlock = async (req, success, why = null) => { if (owner) await owner.noteUnlock(req, success, why); };
   /** Called before anything else. Returns true when the request may go on; otherwise it has already been answered. */
   async function gate(req, res) {
     res.setHeader('X-Robots-Tag', 'noindex'); res.setHeader('Cache-Control', 'private, no-store');
@@ -83,11 +88,7 @@ export function createEmailSignIn({ store, secret, adminEmails = [], adminPasswo
   }
   const unlocked = (req) => !unlockKey || Boolean(read(req).u);
 
-  async function record(req, result, { email = null, role = null, patientNumber = null } = {}) {
-    await store.transaction((tx) => tx.save('LoginRecord', { resourceType: 'LoginRecord', id: randomUUID(), at: tx.now(), email: email ? String(email).slice(0, 254) : null, role, patientNumber, ip: ipOf(req), browser: browserOf(req), result }, { updatedBy: 'sign-in' })).catch((err) => console.error('sign-in record:', err.message));
-  }
-  const locked = (key) => { const f = fails.get(key); return Boolean(f && f.until && f.until > Date.now()); };
-  const failed = (key) => { const f = fails.get(key) || { n: 0, until: 0 }; if (f.until && f.until <= Date.now()) { f.n = 0; f.until = 0; } f.n += 1; if (f.n >= LOCK_AFTER) f.until = Date.now() + LOCK_MS; fails.set(key, f); };
+  const record = async (req, result, fields = {}) => { if (owner) await owner.record(req, result, fields); };
 
   /** The two checks on an email: its shape, then its domain. Returns the cleaned email. */
   async function checked(raw) {
@@ -106,16 +107,10 @@ export function createEmailSignIn({ store, secret, adminEmails = [], adminPasswo
   const present = (s) => ({ id: s.personId, role: s.role, label: s.admin ? 'Admin' : ROLE_LABELS[s.role], admin: s.admin, patientId: s.patientId, patientNumber: s.patientNumber, name: s.role === 'patient' ? `Patient ${s.patientNumber}` : null });
 
   async function signIn(req, body) {
-    const ip = ipOf(req); const wantsAdmin = body?.role === 'admin'; let role = wantsAdmin ? 'administrator' : String(body?.role || '');
+    const wantsAdmin = body?.role === 'admin' && Boolean(owner); const role = wantsAdmin ? 'administrator' : String(body?.role || '');
     let email; try { email = await checked(body?.email); } catch (err) { if (err.code === 'bad-email') await record(req, 'bad-email', { email: cleanEmail(body?.email).slice(0, 254) || null, role: wantsAdmin ? 'admin' : role || null }); throw err; }
-    if (!wantsAdmin && !PERSON_ROLES.includes(role)) throw new HttpError(422, 'Choose a role');
-    if (wantsAdmin) {
-      // Checked again here, whatever the page showed: only a listed email may even try.
-      if (!admins.has(email) || !adminPasswordHash) { await record(req, 'admin-refused', { email, role: 'admin' }); throw new HttpError(403, 'Admin sign-in failed', 'admin-refused'); }
-      if (locked(`e:${email}`) || locked(`i:${ip}`)) { await record(req, 'locked-out', { email, role: 'admin' }); throw new HttpError(429, 'Too many wrong tries. Try again in 15 minutes.', 'locked-out'); }
-      if (!(await verifyPassword(String(body?.password ?? ''), adminPasswordHash))) { failed(`e:${email}`); failed(`i:${ip}`); await record(req, 'wrong-admin-password', { email, role: 'admin' }); throw new HttpError(401, 'Admin sign-in failed', 'admin-failed'); }
-      fails.delete(`e:${email}`); fails.delete(`i:${ip}`);
-    }
+    if (!wantsAdmin && !roles.includes(role)) throw new HttpError(422, 'Choose a role');
+    if (wantsAdmin) await owner.checkAdmin(req, email, body?.password);
     const patient = role === 'patient' ? await pickPatient() : null; const ms = wantsAdmin ? ADMIN_MS : SESSION_MS;
     const s = { id: hashedId(email), role, pid: patient?.id ?? null, pn: patient?.number ?? null, adm: wantsAdmin, exp: Date.now() + ms };
     await record(req, 'success', { email, role: wantsAdmin ? 'admin' : role, patientNumber: patient?.number ?? null });
@@ -126,13 +121,13 @@ export function createEmailSignIn({ store, secret, adminEmails = [], adminPasswo
     const s = sessionOf(req); if (s) await record(req, 'signed-out', { role: s.admin ? 'admin' : s.role, patientNumber: s.patientNumber });
     const { s: _gone, ...rest } = read(req); return { status: 200, body: { signedOut: true }, headers: { 'Set-Cookie': write(rest) } };
   }
-  const mode = async (req) => { const s = sessionOf(req); return { email: true, demo: false, locked: true, restricted, roles: PERSON_ROLES.map((id) => ({ id, label: ROLE_LABELS[id] })), signedIn: Boolean(s), me: s ? present(s) : null }; };
+  const mode = async (req) => { const s = sessionOf(req); return { email: true, demo: false, locked: true, restricted, roles: roles.map((id) => ({ id, label: ROLE_LABELS[id] })), signedIn: Boolean(s), me: s ? present(s) : null }; };
 
   async function auth(req, url, body) {
     const p = url.pathname; const m = req.method;
     if ((p === '/auth/mode' || p === '/auth/me') && m === 'GET') return { status: 200, body: await mode(req) };
     // Asked when the email field loses focus: is this an address that may choose Admin? The list itself never leaves the server.
-    if (p === '/auth/check-email' && m === 'POST') { const email = await checked(body?.email); return { status: 200, body: { ok: true, admin: admins.has(email) && Boolean(adminPasswordHash) } }; }
+    if (p === '/auth/check-email' && m === 'POST') { const email = await checked(body?.email); return { status: 200, body: { ok: true, admin: Boolean(owner?.isAdmin(email)) } }; }
     if ((p === '/auth/signin' || p === '/auth/login') && m === 'POST') return signIn(req, body);
     if (p === '/auth/logout' && m === 'POST') return signOut(req);
     throw new HttpError(404, 'No such sign-in action');
@@ -144,30 +139,7 @@ export function createEmailSignIn({ store, secret, adminEmails = [], adminPasswo
     return false;
   }
 
-  // ---------- admin: the sign-in records and the unlock attempts ----------
-  const csvCell = (v) => { const t = v == null ? '' : String(v); const risky = /^[=+\-@]/.test(t); return /[",\n\r]/.test(t) || risky ? `"${(risky ? `'${t}` : t).replace(/"/g, '""')}"` : t; };
-  const csv = (name, head, rows) => ({ status: 200, raw: [head.join(','), ...rows.map((r) => r.map(csvCell).join(','))].join('\n'), headers: { 'Content-Type': 'text/csv; charset=utf-8', 'Content-Disposition': `attachment; filename="${name}.csv"`, 'Cache-Control': 'no-store' } });
-  const span = (q) => ({ from: q.get('from') ? new Date(q.get('from')).toISOString() : null, to: q.get('to') ? new Date(new Date(q.get('to')).getTime() + DAY - 1).toISOString() : null });
-  async function signIns(q) {
-    const f = { email: cleanEmail(q.get('email')), role: q.get('role') || '', result: q.get('result') || '', ...span(q) };
-    return (await store.query('LoginRecord', { where: (r) => (!f.email || String(r.email || '').includes(f.email)) && (!f.role || r.role === f.role) && (!f.result || r.result === f.result) && (!f.from || r.at >= f.from) && (!f.to || r.at <= f.to) }))
-      .sort((a, b) => String(b.at).localeCompare(String(a.at))).map((r) => ({ id: r.id, at: r.at, email: r.email, role: r.role, patientNumber: r.patientNumber, ip: r.ip, browser: r.browser, result: r.result }));
-  }
-  async function unlocks(q) {
-    const f = { ip: String(q.get('ip') || '').trim(), result: q.get('result') || '', ...span(q) };
-    return (await store.query('UnlockAttempt', { where: (r) => (!f.ip || String(r.ip || '').includes(f.ip)) && (!f.result || (f.result === 'success') === Boolean(r.success)) && (!f.from || r.at >= f.from) && (!f.to || r.at <= f.to) }))
-      .sort((a, b) => String(b.at).localeCompare(String(a.at))).map((r) => ({ id: r.id, at: r.at, ip: r.ip, browser: r.browser, success: Boolean(r.success), result: r.result }));
-  }
-  /** Admin pages and admin routes answer 404 to anyone who is not a signed-in admin, as if they were not there. */
-  async function admin(req, url) {
-    const s = sessionOf(req); if (!s || !s.admin) return null;
-    const p = url.pathname; const G = req.method === 'GET';
-    if (p === '/admin/api/signins' && G) { const rows = await signIns(url.searchParams); return { status: 200, body: { records: rows.slice(0, 5000), total: rows.length, results: RESULTS, roles: ['admin', ...PERSON_ROLES] } }; }
-    if (p === '/admin/api/signins.csv' && G) return csv('sign-ins', ['time', 'email', 'role', 'patient number', 'ip address', 'browser', 'result'], (await signIns(url.searchParams)).map((r) => [r.at, r.email, r.role, r.patientNumber, r.ip, r.browser, RESULTS[r.result] || r.result]));
-    if (p === '/admin/api/unlocks' && G) { const rows = await unlocks(url.searchParams); return { status: 200, body: { records: rows.slice(0, 5000), total: rows.length, lockOn: Boolean(unlockKey) } }; }
-    if (p === '/admin/api/unlocks.csv' && G) return csv('unlock-attempts', ['time', 'ip address', 'browser', 'result'], (await unlocks(url.searchParams)).map((r) => [r.at, r.ip, r.browser, r.success ? 'Unlocked' : r.result === 'rate-limited' ? 'Refused: too many tries' : 'Wrong key']));
-    if (p.startsWith('/admin/api/')) return { status: 404, body: { error: 'Not found' } };
-    return { page: true };
-  }
+  /** The admin pages: only with the optional admin module, and only for a signed-in admin. Everyone else gets null (a 404). */
+  const admin = async (req, url) => (owner ? owner.admin(req, url) : null);
   return { auth, apply, admin, gate, unlocked, sessionOf: async (req) => sessionOf(req), mode, hashedId, restricted };
 }

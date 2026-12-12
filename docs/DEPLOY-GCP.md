@@ -17,7 +17,7 @@ typed on a command line or printed: each is read with `read -s` and piped in.
 
 1. **Private unlock** (while `TEST_UNLOCK_KEY` is set). Every address, the sign-in page and `/healthz` included, answers a plain `404 Not found` until the browser has visited `https://PROJECT_ID.web.app/unlock/<key>`. That marks the browser as unlocked for 30 days. Ten tries an hour per IP address; every try is logged. Remove `TEST_UNLOCK_KEY` to turn the lock off.
 2. **Sign-in.** An email (format checked, then a DNS lookup that the domain takes mail; nothing is emailed) and a role. Patient is given a random patient from the live record for the session and sees only the patient number.
-3. **Admin.** Only an email in `ADMIN_EMAILS`, with the password whose scrypt hash is `ADMIN_PASSWORD_HASH`. Five wrong tries lock that email and that IP out for 15 minutes. The admin session lasts 8 hours. `/admin` lists sign-ins and unlock attempts; it is a 404 for everyone else.
+3. **Admin (optional).** An admin sign-in with a sign-in log (time, email, role, IP address, browser) is a separate module, `server/lib/signin-admin.mjs`, that is not in this repository. Without it there is no Admin choice and no `/admin` page, and no email or IP address is recorded; `ADMIN_EMAILS` and `ADMIN_PASSWORD_HASH` are then unused.
 
 Everything the browser holds is one signed cookie named `__session` (the only cookie Firebase Hosting passes on): httpOnly, secure, sameSite=lax, signed with `SESSION_SECRET`. Traces and the log keep a hashed id, never the email. Emails and IP addresses are stored only in the sign-in and unlock records and shown only on the admin page.
 
@@ -29,6 +29,7 @@ Everything the browser holds is one signed cookie named `__session` (the only co
 | `DATABASE_URL` (secret) | `postgres://postgres:PASSWORD@/hospital_desktop?host=/cloudsql/PROJECT_ID:REGION:hospital-db` |
 | `SESSION_SECRET` (secret) | from `npm run session-secret`. Setting it turns the hosted sign-in on and makes the server listen on `0.0.0.0` |
 | `TEST_UNLOCK_KEY` (secret) | from `npm run session-secret` (a second value). Unset = no lock |
+| `SIGNIN_ROLES` | optional: the role ids offered at sign-in, comma-separated (for example `physician,nurse,pharmacist,labtech,coder,patient,payer-medical-director` with `ROLE_MAP=detailed`). Unset: every role |
 | `ADMIN_EMAILS` | `ADMIN_EMAIL` (comma-separated for more) |
 | `ADMIN_PASSWORD_HASH` (secret) | from `npm run hash-password` |
 | `RESTRICTED_DATA` | `true`: no "Try as", no outside advice service, a "Restricted data" strip in every app |
