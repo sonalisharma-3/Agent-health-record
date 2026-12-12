@@ -1,5 +1,7 @@
 # Agent Health Record (AHR)
 
+Website: https://agent-health-record.web.app
+
 Built on FHIR R4/R5, HL7 v2, DICOMweb/DIMSE, C-CDA, CDS Hooks, SMART on FHIR, and IHE interoperability, this repository pairs the full deployable clinical hospital platform (EHR, PACS, WSI Pathology, Pharmacy, LIS, Bed Management, Central Station, Scheduling, Coding & Billing, Insurance/Payer, and Patient Portal) with a native Model Context Protocol (MCP) layer for autonomous clinical and operational agents.
 
 The Agent Health Record (AHR) is a parallel Model Context Protocol (MCP) software layer served through a single streamable HTTP endpoint (`/agent-native/mcp`) alongside a self-discovery index (`agent_native_info`). It contains 70 reusable clinical and operational tools organized across five domains: Clinical Chart & Reasoning (23 tools), Radiology Imaging & PACS (18 tools), Digital Pathology & WSI (2 tools), Insurance & Payer Operations (12 tools), and Cross-Application Orchestration (15 tools). Every tool routes all reads and writes through the hospital's existing audited FHIR R4, DICOMweb, HL7, and Payer HTTP APIs, preserving role-based access control, FHIR AuditEvent logging, and source provenance while leaving every screen in the GUI Health Record (GHR) completely unchanged.
